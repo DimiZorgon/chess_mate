@@ -78,7 +78,7 @@ export default function App() {
       setMessage(waitingMessage);
       setWaiting(true);
     });
-    client.on('game-state', (data) => {
+    client.on('gameStateUpdate', (data) => {
       setFen(data.fen);
       setWhiteTime(data.whiteTime);
       setBlackTime(data.blackTime);
@@ -86,7 +86,7 @@ export default function App() {
       setGameState(data);
       setWaiting(false);
     });
-    client.on('game-over', (data) => {
+    client.on('gameOver', (data) => {
       setMessage(data.message);
       setGameState(data);
       setWaiting(false);
@@ -190,10 +190,10 @@ export default function App() {
 
   const onDrop = (source, target) => {
     if (!socket || !gameState || gameState.gameOver) return false;
-    socket.emit('make-move', {
+    socket.emit('move', {
       roomId: roomCode,
-      from: source,
-      to: target,
+      sourceSquare: source,
+      targetSquare: target,
       promotion: 'q'
     });
     return false;

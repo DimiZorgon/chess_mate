@@ -70,12 +70,12 @@ function getGameStatePayload(room, message = '') {
 
 function sendRoomState(room, message = '') {
   const payload = getGameStatePayload(room, message);
-  room.io.to(room.id).emit('game-state', payload);
+  room.io.to(room.id).emit('gameStateUpdate', payload);
 }
 
 function sendGameOver(room, message) {
   const payload = getGameStatePayload(room, message);
-  room.io.to(room.id).emit('game-over', payload);
+  room.io.to(room.id).emit('gameOver', payload);
 }
 
 function stopRoomTimer(room) {
@@ -244,7 +244,7 @@ async function handleMove(socket, payload) {
     return;
   }
 
-  const move = room.chess.move({ from: payload.from, to: payload.to, promotion: payload.promotion || 'q' });
+  const move = room.chess.move({ from: payload.sourceSquare, to: payload.targetSquare, promotion: payload.promotion || 'q' });
   if (!move) {
     socket.emit('error-message', 'Coup invalide.');
     return;
@@ -253,12 +253,13 @@ async function handleMove(socket, payload) {
   await updateGameState(roomId, room.chess.fen());
 
   if (room.chess.isGameOver()) {
-    const winner = room.chess.isCheckmate() ? (playerColor === 'white' ? 'white' : 'black') : null;
-    const statusMessage = room.chess.isCheckmate()
-      ? `Échec et mat ! ${winner === 'white' ? room.whitePlayer.name : room.blackPlayer.name} gagne.`
-      : room.chess.isStalemate()
-      ? 'Pat. La partie est nulle.'
-      : 'Partie terminée.';
+    let statusMessage = 'Partie terminée.';
+    if (room.chess.isCheckmate()) {
+      const winnerName = playerColor === 'white' ? room.whitePlayer.name : room.blackPlayer.name;
+      statusMessage = `Échec et mat ! ${winnerName} gagne.`;
+    } else if (room.chess.isDraw()) {
+      statusMessage = 'Match nul (draw).';
+    }
 
     await endRoom(room, statusMessage, 'ended');
     return;
@@ -359,7 +360,7 @@ export function setupGameHandlers(io) {
       }
     });
 
-    socket.on('make-move', async (payload) => {
+    socket.on('move', async (payload) => {
       try {
         await handleMove(socket, payload);
       } catch (error) {
